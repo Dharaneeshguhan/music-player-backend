@@ -2,8 +2,8 @@ import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import Signup from "./components/Signup";
 import Login from "./components/Login";
 import LandingPage from "./components/LandingPage";
-import Home from "./components/Home"; // Home imports MusicPlayer
-import MusicPlayer from "./components/MusicPlayer"; // Standalone, likely not needed
+import Home from "./components/Home";
+import MusicPlayer from "./components/MusicPlayer"; 
 import Profile from "./components/Profile";
 
 function App() {
@@ -14,7 +14,7 @@ function App() {
        <Route path="/signup" element={<Signup />} />
         <Route path="/login" element={<Login />} />
         <Route path="/home" element={<Home />} />
-        <Route path="/music" element={<MusicPlayer />} /> {/* rarely used */}
+        <Route path="/music" element={<MusicPlayer />} /> 
         <Route path="/profile" element={<Profile />} />
       </Routes>
     </Router>

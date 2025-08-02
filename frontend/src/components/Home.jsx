@@ -43,56 +43,19 @@ const Home = () => {
     return `${m < 10 ? "0" : ""}${m}:${s < 10 ? "0" : ""}${s}`;
   };
 
-  const handleQueueTrack = (track) => {
-    setQueue(prev => [...prev, track]);
-    setQueueIndex(prev => prev + 1);
-  };
-
-  const handleToggleFavorite = async (trackId) => {
-    try {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        throw new Error("No authentication token found");
-      }
-
-      const headers = {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      };
-
-      const isCurrentlyFavorite = favorites.some(f => f.id === trackId);
-      const url = `${API_BASE}/favorites/${trackId}`;
-
-      if (isCurrentlyFavorite) {
-        await axios.delete(url, { headers });
-      } else {
-        await axios.post(url, {}, { headers });
-      }
-
-      // Always fetch updated list from backend to ensure consistency
-      const updatedFavorites = await fetchWithDetailedError(`${API_BASE}/favorites`);
-      setFavorites(updatedFavorites);
-    } catch (err) {
-      setErrorMsg(err.message || "Error updating favorites");
-      console.error("Favorite toggle failed:", err);
-    }
-  };
-
-  const fetchWithDetailedError = async (url, options = {}) => {
+  const fetchWithDetailedError = useCallback(async (url, options = {}) => {
     try {
       const token = localStorage.getItem('token');
       if (!token) {
         throw new Error('No authentication token found');
       }
 
-      // Validate token first
       const decodedToken = JSON.parse(atob(token.split('.')[1]));
       const userEmail = decodedToken.sub?.toLowerCase();
       
       console.log('Fetching data with token:', token.substring(0, 20) + '...');
       console.log('User email:', userEmail);
       
-      // Add proper headers
       const headers = {
         'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json'
@@ -109,7 +72,6 @@ const Home = () => {
       const method = options.method || 'GET';
       const data = options.data;
 
-      // Use axios method based on HTTP method
       const axiosMethod = {
         GET: axios.get,
         POST: axios.post,
@@ -120,12 +82,6 @@ const Home = () => {
       if (!axiosMethod) {
         throw new Error(`Unsupported HTTP method: ${method}`);
       }
-
-      // Log the request details
-      console.log('Making request to:', url);
-      console.log('Method:', method);
-      console.log('Headers:', config.headers);
-      console.log('Data:', data);
 
       const response = await axiosMethod(url, data ? { ...config, data } : config);
       
@@ -142,6 +98,40 @@ const Home = () => {
       });
       throw error;
     }
+  }, []);
+
+  const handleToggleFavorite = useCallback(async (trackId) => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No authentication token found');
+      }
+
+      const headers = {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      };
+
+      const isCurrentlyFavorite = favorites.some(f => f.id === trackId);
+      const url = `${API_BASE}/favorites/${trackId}`;
+
+      if (isCurrentlyFavorite) {
+        await axios.delete(url, { headers });
+      } else {
+        await axios.post(url, {}, { headers });
+      }
+
+      const updatedFavorites = await fetchWithDetailedError(`${API_BASE}/favorites`);
+      setFavorites(updatedFavorites);
+    } catch (err) {
+      setErrorMsg(err.message || 'Error updating favorites');
+      console.error('Favorite toggle failed:', err);
+    }
+  }, [favorites, fetchWithDetailedError]);
+
+  const handleQueueTrack = (track) => {
+    setQueue(prev => [...prev, track]);
+    setQueueIndex(prev => prev + 1);
   };
 
   useEffect(() => {
@@ -151,7 +141,6 @@ const Home = () => {
       return;
     }
 
-    // Validate token first and extract email
     let userEmail;
     try {
       const decodedToken = JSON.parse(atob(token.split('.')[1]));
@@ -163,47 +152,129 @@ const Home = () => {
       return;
     }
 
-    // If we got here, token is valid and we have userEmail
     if (!userEmail) {
       console.error('No user email found in token');
       window.location.href = '/login';
       return;
     }
 
-    // Check if user exists in database
     fetchWithDetailedError(`${API_BASE}/user/check-user?email=${userEmail}`)
       .then(response => {
         console.log('User check response:', response);
         if (response.includes('true')) {
-          // User exists, proceed with fetching data
-            return Promise.all([
-              fetchWithDetailedError(`${API_BASE}/tracks`)
-            ]);
-          } else {
-            console.error('User does not exist in database');
-            setErrorMsg('User not found in database');
-            return Promise.reject(new Error('User not found'));
-          }
-        })
-        .then(([tracks]) => {
-          setRecentTracks(tracks);
-        })
+          return Promise.all([
+            fetchWithDetailedError(`${API_BASE}/tracks`)
+          ]);
+        } else {
+          console.error('User does not exist in database');
+          setErrorMsg('User not found in database');
+          return Promise.reject(new Error('User not found'));
+        }
+      })
+      .then(([tracks]) => {
+        setRecentTracks(tracks);
+      })
       .catch((err) => {
         console.error('Error:', err);
         setErrorMsg(err.message);
       });
-  }, []);
+  }, [fetchWithDetailedError]);
+
+  useEffect(() => {
+    const fetchFavorites = async () => {
+      try {
+        const token = localStorage.getItem('token');
+        if (!token) return;
+
+        const response = await fetchWithDetailedError(`${API_BASE}/favorites`);
+        setFavorites(response);
+      } catch (error) {
+        console.error('Error fetching favorites:', error);
+        setErrorMsg('Failed to load favorites');
+      }
+    };
+
+    fetchFavorites();
+  }, [fetchWithDetailedError]);
 
   const handleTrackClick = (track) => {
     setCurrentTrack(track);
     setQueue(recentTracks);
     setQueueIndex(recentTracks.findIndex((t) => t.id === track.id));
     setIsPlaying(true);
+    
+    const audio = new Audio(track.url);
+    audioRef.current = audio;
+    audio.play().catch((error) => {
+      console.error('Error playing audio:', error);
+      setErrorMsg('Failed to play track');
+    });
   };
 
-  const togglePlay = () => setIsPlaying((prev) => !prev);
-  const toggleShuffle = () => setIsShuffle((prev) => !prev);
-  const toggleRepeat = () => setIsRepeat((prev) => !prev);
+  const togglePlay = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    if (isPlaying) {
+      audio.pause();
+    } else {
+      audio.play().catch((error) => {
+        console.error('Error playing audio:', error);
+        setErrorMsg('Failed to play track');
+      });
+    }
+    setIsPlaying(!isPlaying);
+  };
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    // Clean up existing event listeners
+    audio.removeEventListener('play', handlePlay);
+    audio.removeEventListener('pause', handlePause);
+    audio.removeEventListener('ended', handleTrackEnd);
+    audio.removeEventListener('error', handleError);
+
+    // Set up new event listeners
+    audio.addEventListener('play', handlePlay);
+    audio.addEventListener('pause', handlePause);
+    audio.addEventListener('ended', handleTrackEnd);
+    audio.addEventListener('error', handleError);
+
+    return () => {
+      audio.removeEventListener('play', handlePlay);
+      audio.removeEventListener('pause', handlePause);
+      audio.removeEventListener('ended', handleTrackEnd);
+      audio.removeEventListener('error', handleError);
+    };
+  }, [currentTrack]);
+
+  const handlePlay = () => {
+    setIsPlaying(true);
+  };
+
+  const handlePause = () => {
+    setIsPlaying(false);
+  };
+
+  const handleTrackEnd = () => {
+    if (isRepeat) {
+      const audio = audioRef.current;
+      if (audio) {
+        audio.currentTime = 0;
+        audio.play();
+      }
+    } else {
+      playNext();
+    }
+  };
+
+  const handleError = (error) => {
+    console.error('Audio error:', error);
+    setErrorMsg('Failed to play track');
+    setIsPlaying(false);
+  };
 
   const playNext = useCallback(() => {
     if (queue.length === 0) return;
@@ -222,20 +293,8 @@ const Home = () => {
     setIsPlaying(true);
   };
 
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    const onEnded = () => {
-      if (isRepeat) {
-        audio.currentTime = 0;
-        audio.play();
-      } else {
-        playNext();
-      }
-    };
-    audio.addEventListener("ended", onEnded);
-    return () => audio.removeEventListener("ended", onEnded);
-  }, [isRepeat, playNext]);
+  const toggleShuffle = () => setIsShuffle((prev) => !prev);
+  const toggleRepeat = () => setIsRepeat((prev) => !prev);
 
   const filteredTracks = recentTracks.filter(
     (t) =>
@@ -243,22 +302,9 @@ const Home = () => {
       t.artist.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-
   const logout = () => {
     localStorage.removeItem("token");
     window.location.href = "/login";
-  };
-
-  const handleSeek = (value) => {
-    if (audioRef.current) {
-      audioRef.current.currentTime = (value / 100) * audioRef.current.duration;
-    }
-  };
-
-  const handleVolumeChange = (value) => {
-    if (audioRef.current) {
-      audioRef.current.volume = value / 100;
-    }
   };
 
   return (
@@ -333,7 +379,14 @@ const Home = () => {
           </div>
         )}
 
-
+        {activeTab === "favorites" && (
+          <FavoritesPage
+            favorites={favorites}
+            playTrack={handleTrackClick}
+            currentTrack={currentTrack}
+            onToggleFavorite={handleToggleFavorite}
+          />
+        )}
 
         {activeTab === "localmusic" && (
           <LocalMusicPlayer onTrackSelect={handleTrackClick} />
@@ -347,7 +400,7 @@ const Home = () => {
           ref={audioRef}
           track={currentTrack}
           isPlaying={isPlaying}
-          onTogglePlay={() => setIsPlaying(!isPlaying)}
+          onTogglePlay={togglePlay}
           onSkipNext={playNext}
           onSkipPrev={playPrevious}
           onToggleShuffle={toggleShuffle}
@@ -360,14 +413,28 @@ const Home = () => {
           isFavorite={Array.isArray(favorites) && favorites.some(f => f.id === currentTrack?.id)}
           currentTime={audioRef.current?.currentTime || 0}
           duration={audioRef.current?.duration || 0}
-          onSeek={handleSeek}
+          onSeek={(value) => {
+            if (audioRef.current) {
+              audioRef.current.currentTime = (value / 100) * audioRef.current.duration;
+            }
+          }}
           volume={audioRef.current?.volume || 1}
-          onVolumeChange={handleVolumeChange}
+          onVolumeChange={(value) => {
+            if (audioRef.current) {
+              audioRef.current.volume = value;
+            }
+          }}
           queueIndex={queueIndex}
           onTrackSelect={(track, index) => {
             setCurrentTrack(track);
             setQueueIndex(index);
             setIsPlaying(true);
+            const audio = new Audio(track.url);
+            audioRef.current = audio;
+            audio.play().catch((error) => {
+              console.error('Error playing audio:', error);
+              setErrorMsg('Failed to play track');
+            });
           }}
           formatTime={formatTime}
         />

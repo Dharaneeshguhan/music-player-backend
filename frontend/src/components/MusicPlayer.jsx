@@ -23,8 +23,6 @@ const MusicPlayer = ({
   onSeek,
   volume,
   onVolumeChange,
-  onPlay,
-  onPause,
   audioRef
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -33,6 +31,31 @@ const MusicPlayer = ({
     const mins = Math.floor(seconds / 60) || 0;
     const secs = Math.floor(seconds % 60) || 0;
     return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+  };
+
+  const handlePlayPause = (e) => {
+    e.stopPropagation();
+    if (audioRef?.current) {
+      if (isPlaying) {
+        audioRef.current.pause();
+        onTogglePlay();
+      } else {
+        audioRef.current.play().catch((error) => {
+          console.error('Error playing audio:', error);
+        });
+        onTogglePlay();
+      }
+    }
+  };
+
+  const handleSkipNext = (e) => {
+    e.stopPropagation();
+    onSkipNext();
+  };
+
+  const handleSkipPrev = (e) => {
+    e.stopPropagation();
+    onSkipPrev();
   };
 
   if (!track) return null;
@@ -65,62 +88,62 @@ const MusicPlayer = ({
         </div>
       </div>
 
-      {/* Controls */}
       <div className="flex flex-col items-center w-full max-w-xl mx-auto">
         <div className="flex justify-center items-center gap-6 mb-2">
-          <button className={`hover:text-white ${isShuffle ? "text-green-400" : "text-gray-400"}`} onClick={e => {e.stopPropagation(); onToggleShuffle();}} title="Shuffle">
+          <button className={`hover:text-white ${isShuffle ? "text-green-400" : "text-gray-400"}`} onClick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            onToggleShuffle();
+          }} title="Shuffle">
             <FiShuffle />
           </button>
-          <button className="text-gray-400 hover:text-white" onClick={e=>{e.stopPropagation();onSkipPrev();}} title="Previous">
+          <button className="text-gray-400 hover:text-white" onClick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            handleSkipPrev(e);
+          }} title="Previous">
             <FiSkipBack size={24} />
           </button>
           <button
-            onClick={e=>{e.stopPropagation();onTogglePlay();}}
+            onClick={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              handlePlayPause(e);
+            }}
             className="bg-white text-black p-3 rounded-full hover:bg-gray-300"
             title="Play/Pause"
           >
             {isPlaying ? (
-              <FiPause 
-                size={20} 
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onTogglePlay();
-                  if (audioRef?.current) {
-                    audioRef.current.pause();
-                  }
-                  onPause && onPause();
-                }}
-              />
+              <FiPause size={20} />
             ) : (
-              <FiPlay 
-                size={20} 
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onTogglePlay();
-                  if (audioRef?.current) {
-                    audioRef.current.play().catch((error) => {
-                      console.error('Error playing audio:', error);
-                    });
-                  }
-                  onPlay && onPlay();
-                }}
-              />
+              <FiPlay size={20} />
             )}
           </button>
-          <button className="text-gray-400 hover:text-white" onClick={e=>{e.stopPropagation();onSkipNext();}} title="Next">
+          <button className="text-gray-400 hover:text-white" onClick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            handleSkipNext(e);
+          }} title="Next">
             <FiSkipForward size={24} />
           </button>
-          <button className={`hover:text-white ${isRepeat ? "text-purple-500" : "text-gray-400"}`} onClick={e=>{e.stopPropagation();onToggleRepeat();}} title="Repeat">
+          <button className={`hover:text-white ${isRepeat ? "text-purple-500" : "text-gray-400"}`} onClick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            onToggleRepeat();
+          }} title="Repeat">
             <FiRepeat />
           </button>
           {isExpanded && (
-            <button className="text-gray-400 hover:text-blue-300 ml-3" title="Queue" onClick={e=>{e.stopPropagation();onQueueTrack(track);}}>
+            <button className="text-gray-400 hover:text-blue-300 ml-3" title="Queue" onClick={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              onQueueTrack(track);
+            }}>
               <FiList />
             </button>
           )}
         </div>
 
-        {/* Progress */}
         <div className="flex items-center gap-2 text-xs w-full px-6">
           <span>{formatTime(currentTime)}</span>
           <input
@@ -139,7 +162,7 @@ const MusicPlayer = ({
           />
           <span>{formatTime(duration)}</span>
         </div>
-        {/* Volume control, only expanded */}
+
         {isExpanded && (
           <input
             type="range"
@@ -153,11 +176,15 @@ const MusicPlayer = ({
           />
         )}
 
-        {/* Actions: Favorite / Playlist / Share */}
+
         {isExpanded && (
           <div className="mt-4 flex gap-6">
             <button
-              onClick={e=>{e.stopPropagation();onToggleFavorite(track.id);}}
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                onToggleFavorite(track.id);
+              }}
               className={`hover:text-red-500 ${isFavorite ? "text-red-500" : "text-gray-300"}`}
               title="Favorite"
             >
@@ -168,7 +195,7 @@ const MusicPlayer = ({
             </button>
           </div>
         )}
-        {/* Show queue (expanded) */}
+
         {isExpanded && queue.length > 0 && (
           <div className="mt-6 w-full max-w-md mx-auto">
             <div className="text-white font-semibold mb-1">Queue</div>

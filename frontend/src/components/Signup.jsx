@@ -21,15 +21,13 @@ const Signup = () => {
     try {
       const res = await axios.post("http://localhost:8080/api/auth/signup", form);
 
-      // ✅ Show message
       setMessage("Signup successful! Redirecting to login...");
 
-      // ✅ Redirect after 1.5 seconds
       setTimeout(() => {
         navigate("/login");
       }, 1500);
     } catch (err) {
-      // Show error if signup fails
+
       setMessage(err.response?.data || "Signup failed. Try again.");
     }
   };
