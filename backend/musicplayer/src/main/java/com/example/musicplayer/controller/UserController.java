@@ -104,12 +104,6 @@ public class UserController {
         }
     }
 
-    @GetMapping("/favorites")
-    public ResponseEntity<List<Track>> getFavorites(Principal principal) {
-        User user = getUserFromPrincipal(principal);
-        return ResponseEntity.ok(new ArrayList<>(user.getFavorites()));
-    }
-
     @PostMapping("/playlists")
     public ResponseEntity<Void> createPlaylist(@RequestBody String playlistName, Principal principal) {
         User user = getUserFromPrincipal(principal);

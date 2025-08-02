@@ -23,7 +23,7 @@ public class Track {
 
     @ManyToMany(mappedBy = "favorites", fetch = FetchType.LAZY)
     @JsonIgnore
-    private Set<User> usersWhoFavorited = new HashSet<>();
+    private Set<User> favoredByUsers = new HashSet<>();
 
     // Constructors
     public Track() {}
@@ -41,7 +41,6 @@ public class Track {
         return id;
     }
 
-    // ... (other getters and setters omitted for brevity)
     public void setId(Long id) {
         this.id = id;
     }

@@ -19,7 +19,7 @@ public class TrackController {
 
     @GetMapping
     public List<Track> getAllTracks() {
-        // Since this might be public API, consider if you want to expose full Track or a DTO
+
         return trackRepository.findAll();
     }
 }
